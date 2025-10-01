@@ -3,6 +3,8 @@ import pandas as pd
 
 from itertools import combinations
 from stats import ols_tstats
+from statsmodels.stats.stattools import durbin_watson
+import matplotlib.pyplot as plt
 
 def main(headlist):
   # Define experts names (Jackie Chan, Brad, Shahrukh)
@@ -37,6 +39,79 @@ def main(headlist):
   XtX_inv = np.linalg.inv(H.T @ H)
   theta_ols = XtX_inv @ (H.T @ y)
   yhat_ols = H @ theta_ols
+  
+  residuals = yhat_ols - y
+  plt.figure(figsize=(6,4))
+  plt.plot(range(n), residuals, color='purple', alpha=0.7, marker='o')
+  plt.axhline(0, color='black', linestyle='--')
+  plt.xlabel("Time")
+  plt.ylabel("Residuals")
+  plt.title("Residuals over Time")
+  plt.grid(True)
+  plt.tight_layout()
+  plt.savefig("outputs/residuals_plot.png")
+  plt.show()
+  
+  dw_stat = durbin_watson(residuals)
+  print(f"Durbin-Watson statistic: {dw_stat:.4f}")
+  
+  # Plot residuals vs lagged residuals
+  residuals_lagged = np.roll(residuals, 1)
+  residuals_lagged[0] = 0  # Set first lagged value to 0 or np.nan
+
+  plt.figure(figsize=(6,4))
+  plt.scatter(residuals_lagged[1:], residuals[1:], color='teal', alpha=0.7)
+  plt.xlabel("Residuals (lagged by 1 period)")
+  plt.ylabel("Residuals")
+  plt.title("Residuals vs Lagged Residuals")
+  plt.grid(True)
+  plt.tight_layout()
+  plt.savefig("outputs/residuals_vs_lagged.png")
+  plt.show()
+  
+  # Plot residuals vs h1 (PDI), h3 (PRICE), h5 (INVESTMENT), h6 (ADVERTISEMENT)
+  features = [h1, h3, h5, h6]
+  feature_names = [headlist[0], headlist[2], headlist[4], headlist[5]]
+
+  plt.figure(figsize=(16, 4))
+  for i, (feature, name) in enumerate(zip(features, feature_names)):
+    plt.subplot(1, 4, i + 1)
+    plt.scatter(feature, residuals, alpha=0.7, color='coral')
+    plt.xlabel(name)
+    plt.ylabel("Residuals")
+    plt.title(f"Residuals vs {name}")
+    plt.grid(True)
+  plt.tight_layout()
+  plt.savefig("outputs/residuals_vs_features.png")
+  plt.show()
+  
+  plt.figure(figsize=(6,4))
+  plt.scatter(yhat_ols, residuals, color='navy', alpha=0.7)
+  plt.xlabel("Fitted Values (yhat_ols)")
+  plt.ylabel("Residuals")
+  plt.title("Residuals vs Fitted Values")
+  plt.grid(True)
+  plt.tight_layout()
+  plt.savefig("outputs/residuals_vs_fitted.png")
+  plt.show()
+  
+  plt.figure(figsize=(6,4))
+  count, bins, ignored = plt.hist(residuals, bins=20, density=True, alpha=0.6, color='skyblue', edgecolor='black', label='Residuals Histogram')
+
+  # Fit normal distribution
+  mu, sigma = np.mean(residuals), np.std(residuals)
+  x = np.linspace(bins[0], bins[-1], 100)
+  plt.plot(x, 1/(sigma * np.sqrt(2 * np.pi)) * np.exp(- (x - mu)**2 / (2 * sigma**2)), color='red', lw=2, label='Normal Distribution')
+
+  plt.xlabel("Residuals")
+  plt.ylabel("Density")
+  plt.title("Histogram of Residuals with Normal Distribution")
+  plt.legend()
+  plt.grid(True)
+  plt.tight_layout()
+  plt.savefig("outputs/residuals_histogram.png")
+  plt.show()
+  
   sum_squared_error_ols = np.sum((yhat_ols - y)**2)
 
   print(f"OLS sum of square error: {sum_squared_error_ols}")
